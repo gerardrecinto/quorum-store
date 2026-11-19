@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>quorum-store-lab</title>
+<style>
+:root{--bg:#fff;--fg:#1b1f24;--mut:#57606a;--line:#d0d7de;--code:#f6f8fa;--link:#0b5cad}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1117;--fg:#e6edf3;--mut:#9da7b3;--line:#30363d;--code:#161b22;--link:#58a6ff}}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:32px 16px}
+a{color:var(--link)} h1{margin:0 0 4px} p.sub{color:var(--mut);margin-top:0}
+pre{background:var(--code);border:1px solid var(--line);border-radius:6px;padding:12px;overflow:auto;font-size:13px}
+table{border-collapse:collapse;width:100%;font-size:14px} td,th{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+</style></head><body><main>
+<h1>quorum-store-lab</h1>
+<p class="sub">A replicated key-value store in Go. Quorum reads and writes, hinted handoff and read repair, tested with stopped nodes and a real iptables partition.</p>
+<p><a href="https://github.com/gerardrecinto/quorum-store-lab">Source</a> · <a href="https://github.com/gerardrecinto/quorum-store-lab/blob/main/docs/DEMO_OUTPUT.txt">Recorded demo output</a></p>
+<pre>go test -race ./...
+./scripts/demo.sh</pre>
+<table>
+<tr><th>Step</th><th>Observed</th></tr>
+<tr><td>Node stopped, write at quorum</td><td>200, 2 acks</td></tr>
+<tr><td>Node stopped, write at all</td><td>503, 2 of 3 acks</td></tr>
+<tr><td>Node restarted</td><td>hint delivered, node serves the newest value</td></tr>
+<tr><td>iptables partition, quorum / all</td><td>200 / 503</td></tr>
+<tr><td>Partition healed</td><td>hint drains, node catches up</td></tr>
+</table>
+<p>A 503 write at <code>all</code> is not rolled back: the reachable replicas keep it and the hint carries it on. Last write wins, static membership, no disk persistence; the README lists the trade-offs and what is not covered.</p>
+</main></body></html>

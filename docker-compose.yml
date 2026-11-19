@@ -1,0 +1,18 @@
+x-node: &node
+  build: .
+  cap_add: [NET_ADMIN]
+  restart: "no"
+
+services:
+  n1:
+    <<: *node
+    command: ["-id=n1", "-listen=:8080", "-peers=n1=http://n1:8080,n2=http://n2:8080,n3=http://n3:8080"]
+    ports: ["18081:8080"]
+  n2:
+    <<: *node
+    command: ["-id=n2", "-listen=:8080", "-peers=n1=http://n1:8080,n2=http://n2:8080,n3=http://n3:8080"]
+    ports: ["18082:8080"]
+  n3:
+    <<: *node
+    command: ["-id=n3", "-listen=:8080", "-peers=n1=http://n1:8080,n2=http://n2:8080,n3=http://n3:8080"]
+    ports: ["18083:8080"]
