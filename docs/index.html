@@ -1,14 +1,28 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>quorum-store-lab</title>
+<title>quorum-store-lab</title><meta name="description" content="Replicated key-value store in Go: quorum reads and writes, hinted handoff, read repair, tested with stopped nodes and an iptables partition"><link rel="icon" href="data:,">
+<meta name="color-scheme" content="light dark">
 <style>
-:root{--bg:#fff;--fg:#1b1f24;--mut:#57606a;--line:#d0d7de;--code:#f6f8fa;--link:#0b5cad}
-@media (prefers-color-scheme:dark){:root{--bg:#0d1117;--fg:#e6edf3;--mut:#9da7b3;--line:#30363d;--code:#161b22;--link:#58a6ff}}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,sans-serif}
-main{max-width:760px;margin:0 auto;padding:32px 16px}
-a{color:var(--link)} h1{margin:0 0 4px} p.sub{color:var(--mut);margin-top:0}
-pre{background:var(--code);border:1px solid var(--line);border-radius:6px;padding:12px;overflow:auto;font-size:13px}
-table{border-collapse:collapse;width:100%;font-size:14px} td,th{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+:root{--bg:#f8fafc;--fg:#0f172a;--mut:#475569;--card:#ffffffd9;--line:#cbd5e1;--link:#0e7490;--code:#eef2f7}
+@media (prefers-color-scheme:dark){:root{--bg:#0b1120;--fg:#e2e8f0;--mut:#94a3b8;--card:#111a2fd9;--line:#243049;--link:#67e8f9;--code:#0f172a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,-apple-system,Segoe UI,Inter,sans-serif}
+a{color:var(--link)}header.top{position:sticky;top:0;z-index:5;display:flex;gap:18px;align-items:center;padding:12px max(20px,calc(50% - 560px));background:color-mix(in srgb,var(--bg) 70%,transparent);border-bottom:1px solid var(--line)}
+header.top b{margin-right:auto}header.top a{text-decoration:none;color:var(--mut);font-size:14px}header.top a:hover{color:var(--fg)}
+.gh{border:1px solid var(--line);padding:5px 12px;border-radius:8px;color:var(--fg)!important}
+.hero{max-width:1120px;margin:0 auto;padding:84px 20px 40px;text-align:center}
+.hero h1{font-size:clamp(2.2rem,6vw,4rem);line-height:1.08;margin:0 0 18px;letter-spacing:-.02em}
+.hero p{max-width:46rem;margin:0 auto 14px;color:var(--mut);font-size:1.1rem}
+.cta{display:flex;gap:12px;justify-content:center;margin-top:26px;flex-wrap:wrap}
+.btn{padding:11px 20px;border-radius:10px;border:1px solid var(--line);text-decoration:none;font-weight:600;color:var(--fg);background:var(--card)}
+.btn.p{background:linear-gradient(100deg,#10b981,#06b6d4);color:#04201a;border:0}
+main{max-width:960px;margin:0 auto;padding:0 20px 80px}
+section{margin:44px 0}h2{font-size:1.6rem;letter-spacing:-.01em;margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 22px;backdrop-filter:blur(6px)}
+.card p:first-child{margin-top:0}.card ul{padding-left:1.2rem}
+pre{background:var(--code);border:1px solid var(--line);border-radius:10px;padding:14px;overflow-x:auto;font-size:13px;line-height:1.5}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.92em}p code,li code,td code{background:var(--code);padding:1px 5px;border-radius:5px}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}td,th{border-bottom:1px solid var(--line);padding:8px;text-align:left;vertical-align:top}
+footer{text-align:center;color:var(--mut);padding:30px 20px 50px;font-size:14px}
 </style><style id="polish">/* polish:start */
 .pl-bg{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
 .pl-bg i{position:absolute;border-radius:50%;filter:blur(90px);opacity:.28;will-change:transform}
@@ -26,30 +40,66 @@ html.pl h1{background:linear-gradient(100deg,#10b981,#06b6d4 45%,#8b5cf6);backgr
 @keyframes pl-sheen{to{background-position:100% 0}}
 html.pl .pl-lift{transition:transform .25s ease,box-shadow .25s ease,border-color .25s ease}
 html.pl .pl-lift:hover{transform:translateY(-4px);box-shadow:0 14px 34px rgba(6,182,212,.18);border-color:#06b6d4}
-html.pl pre{position:relative}
+html.pl .pl-w{position:relative}
 .pl-copy{position:absolute;top:8px;right:8px;font:12px system-ui,sans-serif;padding:3px 9px;border-radius:6px;border:1px solid rgba(127,127,127,.4);background:rgba(127,127,127,.15);color:inherit;cursor:pointer;opacity:0;transition:opacity .2s}
-pre:hover .pl-copy,.pl-copy:focus{opacity:1}
+html.pl .pl-w:hover .pl-copy,.pl-copy:focus{opacity:1}
 @media (hover:none){.pl-copy{opacity:1}}
 html.pl header,html.pl nav{backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
 @media (prefers-reduced-motion:reduce){.pl-bg i,html.pl h1{animation:none}html.pl .pl-hide{opacity:1;transform:none;transition:none}.pl-bar{display:none}}
 /* polish:end */
 </style>
-</head><body><main>
-<h1>quorum-store-lab</h1>
-<p class="sub">A replicated key-value store in Go. Quorum reads and writes, hinted handoff and read repair, tested with stopped nodes and a real iptables partition.</p>
-<p><a href="https://github.com/gerardrecinto/quorum-store-lab">Source</a> · <a href="https://github.com/gerardrecinto/quorum-store-lab/blob/main/docs/DEMO_OUTPUT.txt">Recorded demo output</a></p>
-<pre>go test -race ./...
-./scripts/demo.sh</pre>
-<table>
-<tr><th>Step</th><th>Observed</th></tr>
-<tr><td>Node stopped, write at quorum</td><td>200, 2 acks</td></tr>
-<tr><td>Node stopped, write at all</td><td>503, 2 of 3 acks</td></tr>
-<tr><td>Node restarted</td><td>hint delivered, node serves the newest value</td></tr>
-<tr><td>iptables partition, quorum / all</td><td>200 / 503</td></tr>
-<tr><td>Partition healed</td><td>hint drains, node catches up</td></tr>
-</table>
-<p>A 503 write at <code>all</code> is not rolled back: the reachable replicas keep it and the hint carries it on. Last write wins, static membership, no disk persistence; the README lists the trade-offs and what is not covered.</p>
-</main><script id="polish">/* polish:start */
+</head><body>
+<header class="top"><b>quorum-store-lab</b><a href="#s0">Run it</a><a href="#s1">What it does</a><a href="#s3">Trade-offs</a><a href="#s4">Tested</a><a href="#s5">Layout</a><a class="gh" href="https://github.com/gerardrecinto/quorum-store">GitHub</a></header>
+<div class="hero"><h1>quorum-store-lab</h1><p>Replicated key-value store in Go: quorum reads and writes, hinted handoff, read repair, tested with stopped nodes and an iptables partition</p><p>A small replicated key-value store in Go (standard library only) that shows how quorum reads and writes, hinted handoff and read repair behave when nodes stop or the network splits. Three nodes, an HTTP API, tests, and a Docker demo with a real iptables partition.</p><div class="cta"><a class="btn p" href="https://github.com/gerardrecinto/quorum-store">View the code</a><a class="btn" href="#s0">Get started</a></div></div>
+<main>
+<section id="s0"><h2>Run it</h2><div class="card"><pre><code>go test -race ./...        # unit and cluster tests, no Docker
+./scripts/demo.sh          # three containers, stop a node, partition one with iptables</code></pre>
+<p>Needs Go 1.23 for tests, Docker for the demo. The demo builds the image, runs the scenarios below, and tears everything down.</p></div></section><section id="s1"><h2>What it does</h2><div class="card"><ul><li><b>Placement:</b> consistent-hash ring with 128 virtual nodes per node, replication factor 3.</li><li><b>Writes:</b> any node coordinates. <code>PUT /kv/{key}?w=one|quorum|all|N</code>. Returns 200 once <code>w</code> replicas acknowledge, 503 with the ack count otherwise.</li><li><b>Reads:</b> <code>GET /kv/{key}?r=one|quorum|all|N</code>. Takes the newest version among the replicas that answered.</li><li><b>Hinted handoff:</b> a coordinator keeps the newest missed write per key for a down replica and retries every 500 ms.</li><li><b>Read repair:</b> a read pushes the newest version to any answering replica that was behind.</li><li><b>Conflicts:</b> last write wins by coordinator timestamp.</li><li><b>Other endpoints:</b> <code>GET /health</code> (hint count), <code>GET /ring?key=</code> (which nodes own a key).</li></ul></div></section><section id="s2"><h2>Observed in the three-container demo</h2><div class="card"><div class="tw"><table><thead><tr><th>Step</th><th>Result</th></tr></thead><tbody><tr><td>All nodes up, write and read at quorum</td><td>200, 2 acks</td></tr><tr><td>One node stopped, write at quorum</td><td>200, 2 acks</td></tr><tr><td>One node stopped, write at all</td><td>503, 2 of 3 acks</td></tr><tr><td>Node restarted</td><td>coordinator hint count goes 1 to 0, restarted node serves the newest value</td></tr><tr><td>iptables DROP between the node and its two peers, quorum write</td><td>200</td></tr><tr><td>Same partition, write at all</td><td>503</td></tr><tr><td>Partition removed</td><td>hint drains, node catches up</td></tr></tbody></table></div>
+<p>Full output: <a href="https://github.com/gerardrecinto/quorum-store">docs/DEMO_OUTPUT.txt</a>.</p>
+<p>One result worth knowing: a write that returns 503 at <code>all</code> is not rolled back. The two reachable replicas keep it and the hint carries it to the third, so it became the visible value after recovery. A failed write means "not acknowledged at the level you asked for", not "did not happen". Cassandra behaves the same way. See <a href="https://github.com/gerardrecinto/cassandra-ops-lab">cassandra-ops-lab</a>, which shows it on a real three-node cluster.</p></div></section><section id="s3"><h2>Trade-offs</h2><div class="card"><div class="tw"><table><thead><tr><th>Choice</th><th>Alternative</th><th>What it costs</th><th>When I would switch</th></tr></thead><tbody><tr><td>Last write wins</td><td>Vector clocks or CRDTs</td><td>A skewed clock can silently drop a newer write</td><td>Concurrent writers to the same key that must both survive</td></tr><tr><td>Hints, no anti-entropy</td><td>Merkle tree repair</td><td>A node that is down longer than the hint life, or a coordinator that crashes, leaves stale data until a read repairs it</td><td>Long outages or cold keys that are rarely read</td></tr><tr><td>Return at <code>w</code> acks, drain the rest in the background</td><td>Wait for all replicas</td><td>A slow replica does not slow writes, but a late failure shows up only as a hint</td><td>Strict latency is not a goal and you want simpler reasoning</td></tr><tr><td>Static membership</td><td>Gossip and ring changes</td><td>Adding a node means restarting every node with a new peer list</td><td>More than a few nodes or planned scaling</td></tr></tbody></table></div></div></section><section id="s4"><h2>Tested</h2><div class="card"><p><code>go test -race</code> covers: ring balance (each node owns 2400 to 3600 of 9000 keys), adding a fourth node moves about a quarter of keys, quorum with one node down, quorum failing with two down, hinted handoff after restart, read repair with hints off, last write wins including an older timestamp, and the API error codes (400, 404, 405, 503). CI runs the tests and the container demo and checks the 503 and hint-drain lines.</p></div></section><section id="s5"><h2>Layout</h2><div class="card"><pre><code>store/        ring, node, coordinator, hints, read repair, tests
+cmd/          quorum-store binary
+scripts/      demo.sh
+docs/         Pages site and recorded demo output</code></pre>
+<p>Related: <a href="https://github.com/gerardrecinto/raft-lab">raft-lab</a> (consensus, the strongly consistent alternative), <a href="https://github.com/gerardrecinto/cassandra-ops-lab">cassandra-ops-lab</a> (the same ideas on real Cassandra).</p>
+<p>MIT license.</p></div></section>
+<section id="out"><h2>Real output</h2><div class="card"><pre><code>
+== All nodes up: write and read at quorum
+{&quot;acks&quot;:2,&quot;key&quot;:&quot;user:1&quot;,&quot;needed&quot;:2,&quot;replicas&quot;:3,&quot;ts&quot;:1795090187649820055}
+ [HTTP 200]
+{&quot;answered&quot;:2,&quot;key&quot;:&quot;user:1&quot;,&quot;repaired&quot;:0,&quot;ts&quot;:1795090187649820055,&quot;value&quot;:&quot;v1&quot;}
+ [HTTP 200]
+
+== Stop n3. Quorum still works, ALL fails
+{&quot;acks&quot;:2,&quot;key&quot;:&quot;user:1&quot;,&quot;needed&quot;:2,&quot;replicas&quot;:3,&quot;ts&quot;:1795090187801813014}
+ [HTTP 200]
+{&quot;acks&quot;:2,&quot;error&quot;:&quot;not enough replicas acknowledged&quot;,&quot;key&quot;:&quot;user:1&quot;,&quot;needed&quot;:3,&quot;replicas&quot;:3,&quot;ts&quot;:1795090187813236139}
+ [HTTP 503]
+
+== Hints held by n1 for the stopped node
+{&quot;hints&quot;:1,&quot;id&quot;:&quot;n1&quot;}
+ [HTTP 200]
+
+== Restart n3. n1 delivers the hint, n3 serves the newest value locally
+{&quot;hints&quot;:0,&quot;id&quot;:&quot;n1&quot;}
+ [HTTP 200]
+{&quot;answered&quot;:1,&quot;key&quot;:&quot;user:1&quot;,&quot;repaired&quot;:0,&quot;ts&quot;:1795090187813236139,&quot;value&quot;:&quot;v3&quot;}
+ [HTTP 200]
+
+== Partition n3 from n1 and n2 with iptables (drop packets from n1 and n2)
+{&quot;acks&quot;:2,&quot;key&quot;:&quot;user:1&quot;,&quot;needed&quot;:2,&quot;replicas&quot;:3,&quot;ts&quot;:1795090188819039625}
+ [HTTP 200]
+{&quot;acks&quot;:2,&quot;error&quot;:&quot;not enough replicas acknowledged&quot;,&quot;key&quot;:&quot;user:1&quot;,&quot;needed&quot;:3,&quot;replicas&quot;:3,&quot;ts&quot;:1795090188839852125}
+ [HTTP 503]
+
+== Heal the partition. The hint drains and n3 catches up
+{&quot;hints&quot;:0,&quot;id&quot;:&quot;n1&quot;}
+ [HTTP 200]
+{&quot;answered&quot;:1,&quot;key&quot;:&quot;user:1&quot;,&quot;repaired&quot;:0,&quot;ts&quot;:1795090188839852125,&quot;value&quot;:&quot;v5&quot;}
+ [HTTP 200]
+</code></pre></div></section>
+</main>
+<footer>Built by <a href="https://github.com/gerardrecinto">Gerard Recinto</a>. <a href="https://github.com/gerardrecinto/quorum-store">Source</a></footer>
+<script id="polish">/* polish:start */
 (function(){try{
 var d=document,h=d.documentElement;h.classList.add("pl");
 var bg=d.createElement("div");bg.className="pl-bg";bg.setAttribute("aria-hidden","true");bg.innerHTML="<i></i><i></i><i></i>";d.body.insertBefore(bg,d.body.firstChild);
@@ -60,7 +110,7 @@ var sel="main h2,main h3,main p,main ul,main ol,main table,main pre,main details
 var els=[].slice.call(d.querySelectorAll(sel)).filter(function(e,i,a){return a.indexOf(e)===i&&!e.closest(".rv,.reveal,.pl-hide")&&!e.closest("nav,header,footer")});
 var io="IntersectionObserver" in window?new IntersectionObserver(function(es){es.forEach(function(x){if(x.isIntersecting){x.target.classList.add("pl-in");io.unobserve(x.target)}})},{rootMargin:"0px 0px -6% 0px",threshold:.06}):null;
 els.forEach(function(e,i){e.classList.add("pl-hide");e.style.setProperty("--d",(i%4)*.06+"s");if(/card|step|panel|box/.test(e.className))e.classList.add("pl-lift");io?io.observe(e):e.classList.add("pl-in")});
-d.querySelectorAll("pre").forEach(function(p){if(p.querySelector(".pl-copy"))return;var b=d.createElement("button");b.type="button";b.className="pl-copy";b.textContent="Copy";b.addEventListener("click",function(){var t=p.innerText.replace(/Copy$/,"").trim();(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){b.textContent="Copied"},function(){b.textContent="Press Ctrl+C"});setTimeout(function(){b.textContent="Copy"},1600)});p.appendChild(b)});
+d.querySelectorAll("pre").forEach(function(p){if(p.parentNode.classList.contains("pl-w"))return;var w=d.createElement("div");w.className="pl-w";p.parentNode.insertBefore(w,p);w.appendChild(p);var b=d.createElement("button");b.type="button";b.className="pl-copy";b.textContent="Copy";b.addEventListener("click",function(){var t=p.innerText.trim();(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){b.textContent="Copied"},function(){b.textContent="Press Ctrl+C"});setTimeout(function(){b.textContent="Copy"},1600)});w.appendChild(b)});
 }catch(e){}})();
 /* polish:end */
 </script>
