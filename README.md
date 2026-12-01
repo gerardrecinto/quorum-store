@@ -56,7 +56,7 @@ One result worth knowing: a write that returns 503 at `all` is not rolled back. 
 
 - No deletes or tombstones, no persistence to disk. A restarted process starts empty; in the demo the restarted node gets its data from the coordinator's hint.
 - No anti-entropy, no membership changes, no authentication or TLS.
-- Timing numbers are not benchmarks. This runs on one laptop.
+- Timing numbers are from a laptop run.
 
 ## Layout
 
