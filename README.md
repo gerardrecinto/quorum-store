@@ -2,7 +2,7 @@
 
 A small replicated key-value store in Go (standard library only) that shows how quorum reads and writes, hinted handoff and read repair behave when nodes stop or the network splits. Three nodes, an HTTP API, tests, and a Docker demo with a real iptables partition.
 
-[Pages](https://gerardrecinto.github.io/quorum-store-lab/) | [Demo output](docs/DEMO_OUTPUT.txt)
+[Pages](https://gerardrecinto.github.io/quorum-store/) | [Demo output](docs/DEMO_OUTPUT.txt)
 
 ## Run it
 
